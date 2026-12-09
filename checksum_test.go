@@ -135,10 +135,16 @@ func TestRun(t *testing.T) {
 	if err := os.WriteFile(filePath, []byte("hello checksum\n"), 0o600); err != nil {
 		t.Fatalf("failed to write temp file: %v", err)
 	}
+	secondPath := filepath.Join(dir, "second.txt")
+	if err := os.WriteFile(secondPath, []byte("second\n"), 0o600); err != nil {
+		t.Fatalf("failed to write second temp file: %v", err)
+	}
+
+	const sampleSHA256 = "4d810e9e8017aaccc2573e3925be756cf8dae6edc80f5faaa6abc7e537c433a5"
 
 	t.Run("version flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"-V"}, &stdout, &stderr)
+		code := run([]string{"-V"}, nil, &stdout, &stderr)
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
@@ -152,7 +158,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("help flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"-h"}, &stdout, &stderr)
+		code := run([]string{"-h"}, nil, &stdout, &stderr)
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
@@ -163,19 +169,96 @@ func TestRun(t *testing.T) {
 
 	t.Run("default sha256", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"-f", filePath}, &stdout, &stderr)
+		code := run([]string{"-f", filePath}, nil, &stdout, &stderr)
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
 		}
-		want := "4d810e9e8017aaccc2573e3925be756cf8dae6edc80f5faaa6abc7e537c433a5  " + filePath + "\n"
+		want := sampleSHA256 + "  " + filePath + "\n"
 		if stdout.String() != want {
 			t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 		}
 	})
 
+	t.Run("stdin via -f -", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-f", "-"}, strings.NewReader("hello checksum\n"), &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		want := sampleSHA256 + "  -\n"
+		if stdout.String() != want {
+			t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+		}
+	})
+
+	t.Run("stdin via positional -", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-s", "blake2b-256", "-"}, strings.NewReader("hello checksum\n"), &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		want := "894fe79328240e0dceff5bedab61deadeab41105f8df5be29e2cc1b006c4e1af  -\n"
+		if stdout.String() != want {
+			t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+		}
+	})
+
+	t.Run("multiple positional files with partial error", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		missing := filepath.Join(dir, "missing.txt")
+		code := run([]string{filePath, missing, secondPath}, nil, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("exit code = %d, want 1", code)
+		}
+		if !strings.Contains(stdout.String(), sampleSHA256+"  "+filePath) {
+			t.Fatalf("expected first file digest in stdout: %q", stdout.String())
+		}
+		if !strings.Contains(stdout.String(), secondPath) {
+			t.Fatalf("expected second file digest in stdout: %q", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "missing.txt") {
+			t.Fatalf("expected missing file error in stderr: %q", stderr.String())
+		}
+	})
+
+	t.Run("check mode valid", func(t *testing.T) {
+		sumFile := filepath.Join(dir, "sums.sha256")
+		content := "# comment\n\n" + sampleSHA256 + "  " + filePath + "\n" + strings.ToUpper(sampleSHA256) + " *" + filePath + "\n"
+		if err := os.WriteFile(sumFile, []byte(content), 0o600); err != nil {
+			t.Fatalf("failed to write sums file: %v", err)
+		}
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-c", sumFile}, nil, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, stderr.String())
+		}
+		want := filePath + ": OK\n" + filePath + ": OK\n"
+		if stdout.String() != want {
+			t.Fatalf("stdout = %q, want %q", stdout.String(), want)
+		}
+	})
+
+	t.Run("check mode mismatch and malformed", func(t *testing.T) {
+		badSums := strings.Join([]string{
+			strings.Repeat("0", 64) + "  " + filePath,
+			"malformed-line",
+		}, "\n")
+		var stdout, stderr bytes.Buffer
+		code := run([]string{"-c", "-"}, strings.NewReader(badSums), &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("exit code = %d, want 1", code)
+		}
+		if !strings.Contains(stdout.String(), filePath+": FAILED") {
+			t.Fatalf("expected FAILED output, got %q", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "improperly formatted checksum line") {
+			t.Fatalf("expected malformed line error, got %q", stderr.String())
+		}
+	})
+
 	t.Run("missing file flag", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run(nil, &stdout, &stderr)
+		code := run(nil, nil, &stdout, &stderr)
 		if code != 2 {
 			t.Fatalf("exit code = %d, want 2", code)
 		}
@@ -186,7 +269,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("nonexistent file", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"-f", filepath.Join(dir, "nope.txt")}, &stdout, &stderr)
+		code := run([]string{"-f", filepath.Join(dir, "nope.txt")}, nil, &stdout, &stderr)
 		if code != 1 {
 			t.Fatalf("exit code = %d, want 1", code)
 		}
@@ -197,7 +280,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("unknown algorithm", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"-s", "bogus", "-f", filePath}, &stdout, &stderr)
+		code := run([]string{"-s", "bogus", "-f", filePath}, nil, &stdout, &stderr)
 		if code != 2 {
 			t.Fatalf("exit code = %d, want 2", code)
 		}
@@ -221,5 +304,19 @@ func TestHelpCoversAllAlgorithms(t *testing.T) {
 				t.Errorf("help output missing alias %q", alias)
 			}
 		}
+	}
+}
+
+func BenchmarkComputeReaderHash(b *testing.B) {
+	payload := bytes.Repeat([]byte("checksum-benchmark-data-"), 4096) // ~96 KiB
+	for _, alg := range []string{"sha256", "sha512", "sha3-256", "blake2b-256", "blake2b-512"} {
+		b.Run(alg, func(b *testing.B) {
+			b.SetBytes(int64(len(payload)))
+			for i := 0; i < b.N; i++ {
+				if _, err := computeReaderHash(bytes.NewReader(payload), alg); err != nil {
+					b.Fatalf("computeReaderHash(%q) failed: %v", alg, err)
+				}
+			}
+		})
 	}
 }

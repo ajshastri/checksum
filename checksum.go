@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"crypto/md5"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -133,15 +134,16 @@ var algorithms = []algorithmSpec{
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprintln(w, "Usage: checksum [OPTIONS] -f <FILE>")
-	fmt.Fprintln(w, "  Prints checksum of the file based on Go's crypto library and golang.org/x/crypto.")
-	fmt.Fprintln(w, "  Defaults to SHA2-256 (256-bit) checksums.")
+	fmt.Fprintln(w, "Usage: checksum [OPTIONS] [-f <FILE> | FILE...]")
+	fmt.Fprintln(w, "  Prints or verifies file checksums using Go's crypto library and golang.org/x/crypto.")
+	fmt.Fprintln(w, "  Defaults to SHA2-256 (256-bit) checksums. Use '-' to read from standard input.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Options:")
 	fmt.Fprintln(w, "  -h, --help          Displays this help command")
 	fmt.Fprintln(w, "  -V, --version       Displays the current version")
 	fmt.Fprintln(w, "  -s, --checksum      Checksum algorithm. Defaults to SHA2 256-bit checksum.")
-	fmt.Fprintln(w, "  -f, --file          Does a checksum on the file defined. Defaults to SHA2 256-bit checksum.")
+	fmt.Fprintln(w, "  -f, --file          File to checksum (or '-' for stdin).")
+	fmt.Fprintln(w, "  -c, --check         Read checksums from FILE and verify them.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Available checksums:")
 	for _, alg := range algorithms {
@@ -192,7 +194,71 @@ func computeFileChecksum(algorithm, fileName string) (digest string, err error) 
 	return computeReaderHash(f, algorithm)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func parseChecksumLine(line string) (digest, fileName string, ok bool) {
+	idx := strings.IndexAny(line, " \t")
+	if idx <= 0 {
+		return "", "", false
+	}
+	digest = strings.ToLower(line[:idx])
+	rest := strings.TrimLeft(line[idx:], " \t")
+	rest = strings.TrimPrefix(rest, "*")
+	if rest == "" {
+		return "", "", false
+	}
+	return digest, rest, true
+}
+
+func verifyChecksums(r io.Reader, algorithm string, stdout, stderr io.Writer) bool {
+	scanner := bufio.NewScanner(r)
+	allOK := true
+	for lineNum := 1; scanner.Scan(); lineNum++ {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		expected, targetFile, ok := parseChecksumLine(line)
+		if !ok {
+			fmt.Fprintf(stderr, "Error: line %d: improperly formatted checksum line\n", lineNum)
+			allOK = false
+			continue
+		}
+		actual, err := computeFileChecksum(algorithm, targetFile)
+		if err != nil {
+			fmt.Fprintf(stderr, "Error: %s: %v\n", targetFile, err)
+			allOK = false
+			continue
+		}
+		if actual == expected {
+			fmt.Fprintf(stdout, "%s: OK\n", targetFile)
+		} else {
+			fmt.Fprintf(stdout, "%s: FAILED\n", targetFile)
+			allOK = false
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		fmt.Fprintf(stderr, "Error: reading checksum input: %v\n", err)
+		return false
+	}
+	return allOK
+}
+
+func verifyChecksumTarget(target, algorithm string, stdin io.Reader, stdout, stderr io.Writer) (ok bool, err error) {
+	if target == "-" {
+		return verifyChecksums(stdin, algorithm, stdout, stderr), nil
+	}
+	f, err := os.Open(target)
+	if err != nil {
+		return false, err
+	}
+	defer func() {
+		if closeErr := f.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	}()
+	return verifyChecksums(f, algorithm, stdout, stderr), nil
+}
+
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("checksum", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -201,11 +267,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	var showVersion bool
 	var showVersionLong bool
+	var checkMode bool
+	var checkModeLong bool
 	var algorithm string
 	var fileName string
 
 	fs.BoolVar(&showVersion, "V", false, "Displays the current version")
 	fs.BoolVar(&showVersionLong, "version", false, "Displays the current version")
+	fs.BoolVar(&checkMode, "c", false, "Read checksums from file and verify them")
+	fs.BoolVar(&checkModeLong, "check", false, "Read checksums from file and verify them")
 	fs.StringVar(&algorithm, "checksum", "sha2-256", "Checksum algorithm")
 	fs.StringVar(&algorithm, "s", "sha2-256", "Checksum algorithm")
 	fs.StringVar(&fileName, "f", "", "File to checksum")
@@ -223,26 +293,59 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	if fileName == "" {
-		fmt.Fprintln(stderr, "Error: file path is required (-f or --file)")
+	if _, err := newHash(algorithm); err != nil {
+		fmt.Fprintf(stderr, "Error: %v\n", err)
 		printHelp(stderr)
 		return 2
 	}
 
-	digest, err := computeFileChecksum(algorithm, fileName)
-	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n", err)
-		if errors.Is(err, errUnknownAlgorithm) {
-			printHelp(stderr)
-			return 2
-		}
-		return 1
+	var targets []string
+	if fileName != "" {
+		targets = append(targets, fileName)
+	}
+	targets = append(targets, fs.Args()...)
+
+	if len(targets) == 0 {
+		fmt.Fprintln(stderr, "Error: file path is required (-f, --file, or positional FILE; use '-' for stdin)")
+		printHelp(stderr)
+		return 2
 	}
 
-	fmt.Fprintf(stdout, "%s  %s\n", digest, fileName)
-	return 0
+	if checkMode || checkModeLong {
+		exitCode := 0
+		for _, target := range targets {
+			ok, err := verifyChecksumTarget(target, algorithm, stdin, stdout, stderr)
+			if err != nil {
+				fmt.Fprintf(stderr, "Error: %v\n", err)
+				exitCode = 1
+				continue
+			}
+			if !ok {
+				exitCode = 1
+			}
+		}
+		return exitCode
+	}
+
+	exitCode := 0
+	for _, target := range targets {
+		var digest string
+		var err error
+		if target == "-" {
+			digest, err = computeReaderHash(stdin, algorithm)
+		} else {
+			digest, err = computeFileChecksum(algorithm, target)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "Error: %v\n", err)
+			exitCode = 1
+			continue
+		}
+		fmt.Fprintf(stdout, "%s  %s\n", digest, target)
+	}
+	return exitCode
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

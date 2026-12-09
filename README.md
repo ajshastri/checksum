@@ -24,17 +24,18 @@ go build checksum.go
 ## Usage
 
 ```text
-checksum [OPTIONS] -f <FILE>
+checksum [OPTIONS] [-f <FILE> | FILE...]
 ```
 
-Computes and prints the checksum of the specified file in `<digest>  <filename>` format. Defaults to SHA2-256 (`sha2-256`) when `-s` / `--checksum` is not specified.
+Computes or verifies file checksums in `<digest>  <filename>` format. Defaults to SHA2-256 (`sha2-256`) when `-s` / `--checksum` is not specified. Use `-` to read from standard input.
 
 ### Options
 
 | Flag | Description |
 | :--- | :--- |
-| `-f`, `--file` | Path to the file to checksum |
+| `-f`, `--file` | Path to the file to checksum (or `-` for stdin) |
 | `-s`, `--checksum` | Hash algorithm to use (case-insensitive; defaults to `sha2-256`) |
+| `-c`, `--check` | Read checksums from `FILE` (or `-` for stdin) and verify them |
 | `-V`, `--version` | Display the current version |
 | `-h`, `--help` | Display the help message |
 
@@ -44,13 +45,27 @@ Compute the default SHA-256 checksum:
 
 ```sh
 checksum -f example.txt
+checksum file1.txt file2.txt
 ```
 
-Compute a specific checksum algorithm (e.g., SHA-512 or SHA3-256):
+Read from standard input:
+
+```sh
+echo "hello" | checksum -
+```
+
+Compute a specific checksum algorithm (e.g., SHA-512, SHA3-256, or BLAKE2b):
 
 ```sh
 checksum -s sha512 -f example.txt
-checksum --checksum sha3-256 --file example.txt
+checksum --checksum blake2b --file example.txt
+```
+
+Verify checksums from a file:
+
+```sh
+checksum -s sha256 -f example.txt > checksums.sha256
+checksum -c checksums.sha256
 ```
 
 Check the version:
