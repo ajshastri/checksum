@@ -14,28 +14,34 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out repository code
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GH_PAT || github.token }}
       - name: Setup Go
         uses: actions/setup-go@v4
         with:
           go-version: 'stable'
           check-latest: true
-      - name: Vet and test
+      - name: Format, vet, and test
         run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files: $unformatted"
+            exit 1
+          fi
           go vet ./...
-          go test -v ./...
+          go test -race -v ./...
       - name: Compile
         run: go build -o checksum .
       - name: Smoke test and package
         run: |
-          touch file
-          echo 1 >> file
+          printf '1\n' > file
           ./checksum -s sha256 -f file
+          printf '1\n' | ./checksum -s blake2b-256 -
           ./checksum -s sha256 -f checksum > checksum.sha256
+          ./checksum -c checksum.sha256
           tar -czf checksum-linux.tar.gz checksum checksum.sha256
           ./checksum -s sha256 -f checksum-linux.tar.gz > checksum-linux.tar.gz.sha256
       - name: Upload checksum binary artifact
@@ -50,7 +56,7 @@ jobs:
         id: upload-linux-binary
         uses: softprops/action-gh-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           files: |
             checksum-linux.tar.gz

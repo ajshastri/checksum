@@ -14,18 +14,23 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out repository code
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GH_PAT || github.token }}
       - name: Setup Go
         uses: actions/setup-go@v4
         with:
           go-version: 'stable'
           check-latest: true
-      - name: Vet and test
+      - name: Format, vet, and test
         run: |
+          $unformatted = gofmt -l .
+          if ($unformatted) {
+            Write-Error "Unformatted files: $unformatted"
+            exit 1
+          }
           go vet ./...
           go test -v ./...
       - name: Compile
@@ -36,6 +41,7 @@ jobs:
           Add-Content -Path file -Value '1'
           .\checksum.exe -s sha256 -f file
           .\checksum.exe -s sha256 -f checksum.exe > checksum.exe.sha256
+          .\checksum.exe -c checksum.exe.sha256
           Compress-Archive -LiteralPath '.\checksum.exe', 'checksum.exe.sha256' -DestinationPath 'checksum-win.zip'
           .\checksum.exe -s sha256 -f 'checksum-win.zip' > checksum-win.zip.sha256
       - name: Upload checksum binary artifact
@@ -50,7 +56,7 @@ jobs:
         id: upload-windows-binary
         uses: softprops/action-gh-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           files: |
             checksum-win.zip
