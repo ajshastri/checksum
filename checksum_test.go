@@ -34,6 +34,12 @@ func TestNewHash(t *testing.T) {
 		{"sha3-256", false},
 		{"sha3-384", false},
 		{"sha3-512", false},
+		{"blake2b-256", false},
+		{"blake2b-384", false},
+		{"blake2b-512", false},
+		{"blake2b", false},
+		{"blake2s-256", false},
+		{"blake2s", false},
 		{"unknown", true},
 		{"", true},
 	}
@@ -86,6 +92,12 @@ func TestComputeReaderHash(t *testing.T) {
 		{"sha3-256", "34b5bc9070f1f295075ad68d876380ce372153a0bb255ef8d9f5958c4f1d1da4"},
 		{"sha3-384", "c3db0fec7c7a84251aebde850f39842db45b28c5adfa9a314427a4a668f07f6eb7cbcf4b34f9215d6a2c6eb576eeb1dd"},
 		{"sha3-512", "27e5ec34b007c6ac400fa2e1462274e76bf1f9a1dd56540cafd8fc3369aefede08cc9ec7938cc312b2bdd11fb19fe78a2dbe40e6afb93ec679fa064aa76e0fcb"},
+		{"blake2b-256", "894fe79328240e0dceff5bedab61deadeab41105f8df5be29e2cc1b006c4e1af"},
+		{"blake2b-384", "7efd278a74610a8c0809992a998346d0befe056bb7a69034fef658218af19bdfe2062087ac9740ae9b9da31a61619445"},
+		{"blake2b-512", "161c6640a64bc885926d5b0ca8ca2aadded65c443ba894332a54121c96f72f159e43c98142c84fccff74ac3230887943641cf68fd75b3fa531bdf8151bb404cb"},
+		{"blake2b", "161c6640a64bc885926d5b0ca8ca2aadded65c443ba894332a54121c96f72f159e43c98142c84fccff74ac3230887943641cf68fd75b3fa531bdf8151bb404cb"},
+		{"blake2s-256", "056ea71170eefd014ee4a93d9bea1e7ac4a51d3b89158eeaa2ac4b8fb05acc98"},
+		{"blake2s", "056ea71170eefd014ee4a93d9bea1e7ac4a51d3b89158eeaa2ac4b8fb05acc98"},
 	}
 
 	for _, tc := range tests {
@@ -193,4 +205,21 @@ func TestRun(t *testing.T) {
 			t.Fatalf("stderr = %q, expected unknown algorithm error", stderr.String())
 		}
 	})
+}
+
+func TestHelpCoversAllAlgorithms(t *testing.T) {
+	var buf bytes.Buffer
+	printHelp(&buf)
+	helpText := buf.String()
+
+	for _, alg := range algorithms {
+		if !strings.Contains(helpText, alg.name) {
+			t.Errorf("help output missing algorithm %q", alg.name)
+		}
+		for _, alias := range alg.aliases {
+			if !strings.Contains(helpText, alias) {
+				t.Errorf("help output missing alias %q", alias)
+			}
+		}
+	}
 }

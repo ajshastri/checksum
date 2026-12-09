@@ -63,9 +63,9 @@ checksum -V
 
 | Algorithm | Aliases | Standard |
 | :--- | :--- | :--- |
-| MD4 | `md4` | RFC 1320 |
-| MD5 | `md5` | RFC 1321 |
-| SHA-1 | `sha1` | RFC 3174 |
+| MD4 *(legacy)* | `md4` | RFC 1320 |
+| MD5 *(legacy)* | `md5` | RFC 1321 |
+| SHA-1 *(legacy)* | `sha1` | RFC 3174 |
 | SHA-224 | `sha224`, `sha2-224` | FIPS 180-4 |
 | SHA-256 *(default)* | `sha256`, `sha2-256` | FIPS 180-4 |
 | SHA-384 | `sha384`, `sha2-384` | FIPS 180-4 |
@@ -76,6 +76,12 @@ checksum -V
 | SHA3-256 | `sha3-256` | FIPS 202 |
 | SHA3-384 | `sha3-384` | FIPS 202 |
 | SHA3-512 | `sha3-512` | FIPS 202 |
+| BLAKE2b-256 | `blake2b-256` | RFC 7693 |
+| BLAKE2b-384 | `blake2b-384` | RFC 7693 |
+| BLAKE2b-512 | `blake2b-512`, `blake2b` | RFC 7693 |
+| BLAKE2s-256 | `blake2s-256`, `blake2s` | RFC 7693 |
+
+> **Note:** MD4, MD5, and SHA-1 are not collision-resistant and are included only for legacy compatibility.
 
 ## License
 
