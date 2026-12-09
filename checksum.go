@@ -17,7 +17,7 @@ import (
 	"golang.org/x/crypto/sha3"
 )
 
-const checksumVersion = "0.3.0"
+const checksumVersion = "0.4.0"
 
 var errUnknownAlgorithm = errors.New("unknown checksum algorithm")
 
