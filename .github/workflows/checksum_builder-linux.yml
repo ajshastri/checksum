@@ -2,9 +2,12 @@ name: Checksum builder Linux
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
-    #    branches:
-    #      - main
+    branches:
+      - main
     tags:
       - '*'
 
@@ -21,17 +24,21 @@ jobs:
         with:
           go-version: 'stable'
           check-latest: true
-      - name: compile
-        run: go build checksum.go
-      - name: Test
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test -v ./...
+      - name: Compile
+        run: go build -o checksum .
+      - name: Smoke test and package
         run: |
           touch file
-          echo 1  >> file
+          echo 1 >> file
           ./checksum -s sha256 -f file
           ./checksum -s sha256 -f checksum > checksum.sha256
           tar -czf checksum-linux.tar.gz checksum checksum.sha256
           ./checksum -s sha256 -f checksum-linux.tar.gz > checksum-linux.tar.gz.sha256
-      - name: Upload to checksum binary to github
+      - name: Upload checksum binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: checksum
@@ -39,6 +46,7 @@ jobs:
             checksum-linux.tar.gz
             checksum-linux.tar.gz.sha256
       - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/')
         id: upload-linux-binary
         uses: softprops/action-gh-release@v1
         env:
@@ -47,4 +55,3 @@ jobs:
           files: |
             checksum-linux.tar.gz
             checksum-linux.tar.gz.sha256
-

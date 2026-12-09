@@ -1,33 +1,82 @@
 # Checksum
 
-Prints checksum of the file based on Golang's crypto library and golang.org/x/crypto
+A lightweight command-line tool for computing file checksums using Go's standard `crypto` library and `golang.org/x/crypto`.
+
+## Installation
+
+### Prebuilt Binaries
+
+Download the latest release archive for your platform from the **Releases** page:
+
+- **Linux**: `checksum-linux.tar.gz` (with `checksum-linux.tar.gz.sha256`)
+- **Windows**: `checksum-win.zip` (with `checksum-win.zip.sha256`)
+
+### Build from Source
+
+Requires Go 1.25 or later:
+
+```sh
+git clone https://github.com/ajshastri/checksum.git
+cd checksum
+go build checksum.go
+```
 
 ## Usage
 
-### Usage: checksum [OPTION] ... [FILE]
+```text
+checksum [OPTIONS] -f <FILE>
+```
 
-Prints checksum of the file based on Golang's crypto library and golang.org/x/crypto.  
-Defaults to SHA2-256 (256-bit) checksums.
+Computes and prints the checksum of the specified file in `<digest>  <filename>` format. Defaults to SHA2-256 (`sha2-256`) when `-s` / `--checksum` is not specified.
 
-## Options:
+### Options
 
-`-h, --help`          - Displays this help command.<br />
-`-V, --version`       - Displays the current version.<br />
-`-c, --checksum`      - Checksum algorithm. Defaults to SHA2 256-bit checksum.<br />
-`-f, --file`          - Does a checksum on the file defined. Defaults to SHA2 256-bit checksum.
+| Flag | Description |
+| :--- | :--- |
+| `-f`, `--file` | Path to the file to checksum |
+| `-s`, `--checksum` | Hash algorithm to use (case-insensitive; defaults to `sha2-256`) |
+| `-V`, `--version` | Display the current version |
+| `-h`, `--help` | Display the help message |
 
-## Available checksums:
+### Examples
 
-md4 - Performs MD4 hash algorithm as defined in RFC 1320.  
-md5 - Performs MD5 hash algorithm as defined in RFC 1321.  
-sha1 - Performs SHA-1 hash algorithm as defined in RFC 3174.  
-sha224 / sha2-224 - Performs SHA2-224 hash algorithms as defined in FIPS 180-4.  
-sha256 / sha2-256 - Performs SHA2-256 hash algorithms as defined in FIPS 180-4.  
-sha384 / sha2-384 - Performs SHA2-384 hash algorithms as defined in FIPS 180-4.  
-sha512 / sha2-512 - Performs SHA2-512 hash algorithms as defined in FIPS 180-4.  
-sha3-224 - Performs SHA3-224 hash algorithms as defined in FIPS 180-4.  
-sha3-256 - Performs SHA3-256 hash algorithms as defined in FIPS 180-4.  
-sha3-384 - Performs SHA3-384 hash algorithms as defined in FIPS 180-4.  
-sha3-512 - Performs SHA3-512 hash algorithms as defined in FIPS 180-4.  
-sha512_224 / sha2-512_224 - Performs SHA2-512 hash algorithms as defined in FIPS 180-4.  
-sha512_256 / sha2-512_256 - Performs SHA2-512 hash algorithms as defined in FIPS 180-4.
+Compute the default SHA-256 checksum:
+
+```sh
+checksum -f example.txt
+```
+
+Compute a specific checksum algorithm (e.g., SHA-512 or SHA3-256):
+
+```sh
+checksum -s sha512 -f example.txt
+checksum --checksum sha3-256 --file example.txt
+```
+
+Check the version:
+
+```sh
+checksum -V
+```
+
+## Supported Algorithms
+
+| Algorithm | Aliases | Standard |
+| :--- | :--- | :--- |
+| MD4 | `md4` | RFC 1320 |
+| MD5 | `md5` | RFC 1321 |
+| SHA-1 | `sha1` | RFC 3174 |
+| SHA-224 | `sha224`, `sha2-224` | FIPS 180-4 |
+| SHA-256 *(default)* | `sha256`, `sha2-256` | FIPS 180-4 |
+| SHA-384 | `sha384`, `sha2-384` | FIPS 180-4 |
+| SHA-512 | `sha512`, `sha2-512` | FIPS 180-4 |
+| SHA-512/224 | `sha512_224`, `sha2-512_224` | FIPS 180-4 |
+| SHA-512/256 | `sha512_256`, `sha2-512_256` | FIPS 180-4 |
+| SHA3-224 | `sha3-224` | FIPS 202 |
+| SHA3-256 | `sha3-256` | FIPS 202 |
+| SHA3-384 | `sha3-384` | FIPS 202 |
+| SHA3-512 | `sha3-512` | FIPS 202 |
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).

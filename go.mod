@@ -1,4 +1,4 @@
-module checksum
+module github.com/ajshastri/checksum
 
 go 1.25.0
 

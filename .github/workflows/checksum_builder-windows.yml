@@ -1,9 +1,13 @@
 name: Checksum builder Windows
 
 on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
   push:
-    #    branches:
-    #      - main
+    branches:
+      - main
     tags:
       - '*'
 
@@ -20,17 +24,21 @@ jobs:
         with:
           go-version: 'stable'
           check-latest: true
-      - name: compile
-        run: go build checksum.go
-      - name: Test
+      - name: Vet and test
         run: |
-          touch file
-          echo 1  >> file
+          go vet ./...
+          go test -v ./...
+      - name: Compile
+        run: go build -o checksum.exe .
+      - name: Smoke test and package
+        run: |
+          New-Item -ItemType File -Path file -Force | Out-Null
+          Add-Content -Path file -Value '1'
           .\checksum.exe -s sha256 -f file
           .\checksum.exe -s sha256 -f checksum.exe > checksum.exe.sha256
           Compress-Archive -LiteralPath '.\checksum.exe', 'checksum.exe.sha256' -DestinationPath 'checksum-win.zip'
           .\checksum.exe -s sha256 -f 'checksum-win.zip' > checksum-win.zip.sha256
-      - name: Upload to checksum binary to github
+      - name: Upload checksum binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: checksum_win
@@ -38,6 +46,7 @@ jobs:
             checksum-win.zip
             checksum-win.zip.sha256
       - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/')
         id: upload-windows-binary
         uses: softprops/action-gh-release@v1
         env:
