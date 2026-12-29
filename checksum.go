@@ -20,7 +20,7 @@ import (
 	"golang.org/x/crypto/md4"
 )
 
-const checksumVersion = "0.4.0"
+const checksumVersion = "0.5.0"
 
 var errUnknownAlgorithm = errors.New("unknown checksum algorithm")
 
