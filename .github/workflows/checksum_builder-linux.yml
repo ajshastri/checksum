@@ -57,7 +57,7 @@ jobs:
       - name: Upload Release Asset
         if: startsWith(github.ref, 'refs/tags/')
         id: upload-linux-binary
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
