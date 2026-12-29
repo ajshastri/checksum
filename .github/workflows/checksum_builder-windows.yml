@@ -48,7 +48,7 @@ jobs:
           Compress-Archive -LiteralPath '.\checksum.exe', 'checksum.exe.sha256' -DestinationPath 'checksum-win.zip'
           .\checksum.exe -s sha256 -f 'checksum-win.zip' > checksum-win.zip.sha256
       - name: Upload checksum binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: checksum_win
           path: |
