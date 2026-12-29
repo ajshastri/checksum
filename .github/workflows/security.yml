@@ -49,8 +49,8 @@ jobs:
           check-latest: true
 
       - name: Run gosec
-        # G401/G501/G505 flag MD4/MD5/SHA-1 imports, which are intentionally supported for legacy checksum compatibility.
-        run: go run github.com/securego/gosec/v2/cmd/gosec@latest -exclude=G401,G501,G505 ./...
+        # G401/G501/G505/G506 flag MD4/MD5/SHA-1 imports, which are intentionally supported for legacy checksum compatibility.
+        run: go run github.com/securego/gosec/v2/cmd/gosec@latest -exclude=G401,G501,G505,G506 ./...
 
   dependency-review:
     name: Dependency Review

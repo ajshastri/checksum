@@ -182,7 +182,7 @@ func computeFileChecksum(algorithm, fileName string) (digest string, err error) 
 	if _, err := newHash(algorithm); err != nil {
 		return "", err
 	}
-	f, err := os.Open(fileName)
+	f, err := os.Open(fileName) // #nosec G304 -- CLI intentionally opens user-specified file paths
 	if err != nil {
 		return "", err
 	}
@@ -246,7 +246,7 @@ func verifyChecksumTarget(target, algorithm string, stdin io.Reader, stdout, std
 	if target == "-" {
 		return verifyChecksums(stdin, algorithm, stdout, stderr), nil
 	}
-	f, err := os.Open(target)
+	f, err := os.Open(target) // #nosec G304 -- CLI intentionally opens user-specified file paths
 	if err != nil {
 		return false, err
 	}
