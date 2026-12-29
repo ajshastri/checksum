@@ -24,17 +24,18 @@ go build checksum.go
 ## Usage
 
 ```text
-checksum [OPTIONS] -f <FILE>
+checksum [OPTIONS] [-f <FILE> | FILE...]
 ```
 
-Computes and prints the checksum of the specified file in `<digest>  <filename>` format. Defaults to SHA2-256 (`sha2-256`) when `-s` / `--checksum` is not specified.
+Computes or verifies file checksums in `<digest>  <filename>` format. Defaults to SHA2-256 (`sha2-256`) when `-s` / `--checksum` is not specified. Use `-` to read from standard input.
 
 ### Options
 
 | Flag | Description |
 | :--- | :--- |
-| `-f`, `--file` | Path to the file to checksum |
+| `-f`, `--file` | Path to the file to checksum (or `-` for stdin) |
 | `-s`, `--checksum` | Hash algorithm to use (case-insensitive; defaults to `sha2-256`) |
+| `-c`, `--check` | Read checksums from `FILE` (or `-` for stdin) and verify them |
 | `-V`, `--version` | Display the current version |
 | `-h`, `--help` | Display the help message |
 
@@ -44,13 +45,27 @@ Compute the default SHA-256 checksum:
 
 ```sh
 checksum -f example.txt
+checksum file1.txt file2.txt
 ```
 
-Compute a specific checksum algorithm (e.g., SHA-512 or SHA3-256):
+Read from standard input:
+
+```sh
+echo "hello" | checksum -
+```
+
+Compute a specific checksum algorithm (e.g., SHA-512, SHA3-256, or BLAKE2b):
 
 ```sh
 checksum -s sha512 -f example.txt
-checksum --checksum sha3-256 --file example.txt
+checksum --checksum blake2b --file example.txt
+```
+
+Verify checksums from a file:
+
+```sh
+checksum -s sha256 -f example.txt > checksums.sha256
+checksum -c checksums.sha256
 ```
 
 Check the version:
@@ -63,9 +78,9 @@ checksum -V
 
 | Algorithm | Aliases | Standard |
 | :--- | :--- | :--- |
-| MD4 | `md4` | RFC 1320 |
-| MD5 | `md5` | RFC 1321 |
-| SHA-1 | `sha1` | RFC 3174 |
+| MD4 *(legacy)* | `md4` | RFC 1320 |
+| MD5 *(legacy)* | `md5` | RFC 1321 |
+| SHA-1 *(legacy)* | `sha1` | RFC 3174 |
 | SHA-224 | `sha224`, `sha2-224` | FIPS 180-4 |
 | SHA-256 *(default)* | `sha256`, `sha2-256` | FIPS 180-4 |
 | SHA-384 | `sha384`, `sha2-384` | FIPS 180-4 |
@@ -76,6 +91,12 @@ checksum -V
 | SHA3-256 | `sha3-256` | FIPS 202 |
 | SHA3-384 | `sha3-384` | FIPS 202 |
 | SHA3-512 | `sha3-512` | FIPS 202 |
+| BLAKE2b-256 | `blake2b-256` | RFC 7693 |
+| BLAKE2b-384 | `blake2b-384` | RFC 7693 |
+| BLAKE2b-512 | `blake2b-512`, `blake2b` | RFC 7693 |
+| BLAKE2s-256 | `blake2s-256`, `blake2s` | RFC 7693 |
+
+> **Note:** MD4, MD5, and SHA-1 are not collision-resistant and are included only for legacy compatibility.
 
 ## License
 
